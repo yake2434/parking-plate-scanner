@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; connect-src 'self' https://cdn.jsdelivr.net; img-src 'self' blob: data:; media-src blob:; style-src 'self'; worker-src blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <title>停車場車牌掃描</title>
@@ -53,7 +54,9 @@
   </section>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.all.min.js"
+        integrity="sha384-/bcCVFu5JGSHFxCniywhKVZvDIcv8XselAXy7RJC0FgIANjypFwnz4IPaz/V5zNx"
+        crossorigin="anonymous"></script>
 <script src="app.js"></script>
 </body>
 </html>
