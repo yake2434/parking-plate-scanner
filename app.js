@@ -109,10 +109,14 @@ function matchWhitelist(plate, conf) {
 }
 
 /* ---------- 模型載入 ---------- */
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
 async function createSession(url) {
+  // Android 的 WebGPU 支援參差不齊（部分機型會異常緩慢或結果不穩），
+  // 直接用 WASM；其他平台優先 WebGPU、失敗退回 WASM。
+  const providers = IS_ANDROID ? ['wasm'] : ['webgpu', 'wasm'];
   try {
     return await ort.InferenceSession.create(url,
-      { executionProviders: ['webgpu', 'wasm'] });
+      { executionProviders: providers });
   } catch (e) {
     return await ort.InferenceSession.create(url,
       { executionProviders: ['wasm'] });
@@ -291,6 +295,7 @@ async function scanOnce() {
   if (!scanning || busy || document.hidden) return;
   busy = true;
   try {
+    const t0 = performance.now();
     const box = await detectPlate();
     if (box) {
       lastPlateSeenAt = Date.now();
@@ -301,6 +306,9 @@ async function scanOnce() {
           history.push({ plate: c.plate, raw: ocr.raw, conf: ocr.conf,
                          valid: c.valid, at: Date.now() });
           evaluate();
+          setStatus('掃描中｜辨識 ' + displayPlate(c.plate) +
+            ' 信心 ' + Math.round(ocr.conf * 100) + '%｜' +
+            Math.round(performance.now() - t0) + 'ms/格');
         }
       }
     } else if (locked && Date.now() - lastPlateSeenAt > UNLOCK_NO_PLATE_MS) {
@@ -309,6 +317,8 @@ async function scanOnce() {
       setBanner('scan', '掃描中', '', '請將車牌對準框內');
     } else if (!locked) {
       setBanner('scan', '掃描中', '', '請將車牌對準框內');
+      setStatus('掃描中｜未偵測到車牌｜' +
+        Math.round(performance.now() - t0) + 'ms/格');
     }
   } catch (e) {
     console.error(e);
