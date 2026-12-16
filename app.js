@@ -26,7 +26,8 @@ const $ = (id) => document.getElementById(id);
 const video = $('camera'), banner = $('banner'), bTitle = $('banner-title'),
       bPlate = $('banner-plate'), bNote = $('banner-note'), statusEl = $('status');
 const btnStart = $('btn-start'), btnStop = $('btn-stop'),
-      btnTorch = $('btn-torch'), btnManual = $('btn-manual');
+      btnTorch = $('btn-torch'), btnManual = $('btn-manual'),
+      btnCapture = $('btn-capture');
 
 let detSession = null, ocrSession = null, whitelist = [];
 let stream = null, scanning = false, busy = false, timer = null;
@@ -279,7 +280,9 @@ function evaluate() {
 function lockResult(kind, plate, note) {
   if (locked && locked.plate === plate && locked.kind === kind) return;
   locked = { plate, kind, at: Date.now() };
-  setBanner(kind, kind === 'member' ? '會員車' : '非會員車', displayPlate(plate), note);
+  btnCapture.classList.toggle('alert', kind === 'non');
+  setBanner(kind, kind === 'member' ? '會員車' : '非會員車', displayPlate(plate),
+    kind === 'non' ? note + '，可按「拍照存證」' : note);
   if (navigator.vibrate) navigator.vibrate(kind === 'member' ? [90] : [90, 70, 90]);
 }
 
@@ -302,6 +305,7 @@ async function scanOnce() {
       }
     } else if (locked && Date.now() - lastPlateSeenAt > UNLOCK_NO_PLATE_MS) {
       locked = null; history = [];
+      btnCapture.classList.remove('alert');
       setBanner('scan', '掃描中', '', '請將車牌對準框內');
     } else if (!locked) {
       setBanner('scan', '掃描中', '', '請將車牌對準框內');
@@ -335,12 +339,12 @@ async function startScan() {
   video.srcObject = stream;
   await video.play().catch(() => {});
   scanning = true; locked = null; history = [];
-  btnStart.hidden = true; btnStop.hidden = false;
+  btnStart.hidden = true; btnStop.hidden = false; btnCapture.hidden = false;
   const track = stream.getVideoTracks()[0];
   const caps = track.getCapabilities ? track.getCapabilities() : {};
   btnTorch.hidden = !caps.torch;
   setBanner('scan', '掃描中', '', '請將車牌對準框內');
-  setStatus('即時掃描中（照片不儲存、不上傳）');
+  setStatus('即時掃描中（影格不儲存；按拍照存證才會存照片）');
   schedule();
 }
 function stopScan() {
@@ -348,6 +352,7 @@ function stopScan() {
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null; video.srcObject = null; torchOn = false;
   btnTorch.classList.remove('on'); btnTorch.hidden = true;
+  btnCapture.classList.remove('alert'); btnCapture.hidden = true;
   btnStart.hidden = false; btnStop.hidden = true;
   locked = null; history = [];
   setBanner('idle', '已停止', '', '按下「開始掃描」重新開始');
@@ -367,6 +372,58 @@ document.addEventListener('visibilitychange', () => {
   // 頁面隱藏時 scanOnce 會直接跳過；回到前景自動繼續
   if (!document.hidden && scanning) schedule();
 });
+
+/* ---------- 拍照存證 ----------
+ * 按下才擷取目前鏡頭畫面，燒上時間與辨識結果後存到手機。
+ * 優先用系統分享（可選「儲存影像」進相簿），不支援時改為下載檔案。 */
+async function captureEvidence() {
+  if (!stream || !video.videoWidth) return;
+  const w = video.videoWidth, h = video.videoHeight;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(video, 0, 0, w, h);
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = now.getFullYear() + '/' + pad(now.getMonth() + 1) + '/' +
+    pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) +
+    ':' + pad(now.getSeconds());
+  const label = locked
+    ? (locked.kind === 'member' ? '會員車 ' : '非會員車 ') + displayPlate(locked.plate)
+    : '未鎖定車牌';
+  const fs = Math.max(22, Math.round(w / 26));
+  ctx.font = 'bold ' + fs + 'px sans-serif';
+  const text = stamp + '  ' + label;
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = locked && locked.kind === 'non'
+    ? 'rgba(185,28,28,.92)' : 'rgba(0,0,0,.72)';
+  ctx.fillRect(0, h - fs * 2, Math.min(w, tw + fs), fs * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, fs / 2, h - fs * 0.65);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+  if (!blob) return;
+  const fname = 'plate-' +
+    (locked ? locked.plate : 'unknown') + '-' +
+    now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' +
+    pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.jpg';
+  const file = new File([blob], fname, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: '車牌存證 ' + label });
+      setStatus('已開啟分享，請選「儲存影像」存入相簿');
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 使用者取消分享
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setStatus('照片已下載：' + fname);
+}
+btnCapture.addEventListener('click', captureEvidence);
 
 /* ---------- 手動查詢備援 ---------- */
 const manualBox = $('manual'), manualInput = $('manual-input'),
