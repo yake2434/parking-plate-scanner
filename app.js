@@ -68,8 +68,11 @@ const TO_DIGIT  = { 'O': '0', 'Q': '0', 'D': '0', 'I': '1', 'L': '1', 'Z': '2',
                     'S': '5', 'G': '6', 'B': '8', 'A': '4' };
 // 常見格式 L=英文 D=數字：新式汽車/機車 LLLDDDD、機車 LLLDDD、
 // 舊式汽車 LLDDDD、舊式 DDDDLL、大型重機 LLDDD 等
-const PATTERNS = { 7: ['LLLDDDD'], 6: ['LLLDDD', 'LLDDDD', 'DDDLLL', 'DDD DLL'.replace(' ', '')],
-                   5: ['LLDDD', 'LLLDD'] };
+const PATTERNS = {
+  7: ['LLLDDDD', 'DLLDDDD', 'DDLLDDD'],
+  6: ['LLLDDD', 'LLDDDD', 'DDDLLL', 'DLLDDD', 'DDLLDD', 'DDDDLL'],
+  5: ['LLDDD', 'LLLDD', 'DLLDD', 'DDDLL'],
+};
 function correctPlate(raw) {
   const p = normalize(raw);
   const pats = PATTERNS[p.length];
@@ -95,7 +98,11 @@ function correctPlate(raw) {
 }
 
 /* ---------- 白名單比對 ---------- */
-function matchWhitelist(plate, conf) {
+function matchWhitelist(plate, conf, raw) {
+  // 先比對原始辨識結果：舊車牌格式（如 6GR-786）不應被格式校正改掉
+  const rawNorm = raw ? normalize(raw) : '';
+  if (rawNorm && whitelist.includes(rawNorm))
+    return { kind: 'member', matched: rawNorm, near: false };
   if (whitelist.includes(plate)) return { kind: 'member', matched: plate, near: false };
   // 差 1 碼接近比對：信心夠高、候選唯一、且與次接近候選拉開距離
   if (conf >= NEAR_CONF_MIN && plate.length >= 6) {
@@ -271,12 +278,13 @@ function evaluate() {
       '請將車牌對準框內、保持穩定');
     return;
   }
-  const m = matchWhitelist(top.plate, top.avgConf);
+  const m = matchWhitelist(top.plate, top.avgConf, top.raw);
   if (m.kind === 'member' && top.avgConf >= MEMBER_CONF_MIN) {
     lockResult('member', m.matched,
       m.near ? '接近比對（辨識 ' + displayPlate(top.plate) + '）' : '白名單內車輛');
   } else if (m.kind === 'non' && top.avgConf >= NON_CONF_MIN) {
-    lockResult('non', top.plate, '不在白名單內，請確認身分');
+    lockResult('non', /^\d/.test(normalize(top.raw || '')) ? normalize(top.raw) : top.plate,
+      '不在白名單內，請確認身分');
   } else if (!locked) {
     setBanner('scan', '掃描中', displayPlate(top.plate), '辨識信心不足，請靠近一點');
   }
