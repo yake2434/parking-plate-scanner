@@ -52,6 +52,7 @@ node tools/encrypt-whitelist.mjs <存取碼> --file plates.txt
   已核對 SHA-256 與官方 GitHub Release 檔案完全相同：
   偵測 `888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8`、
   OCR `384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b`。
+- 授權備註：OCR 模型權重為 MIT；偵測模型專案為 MIT，但其 YOLOv9 訓練來源為 GPL，權重授權有灰色地帶（作者公開說明）。本工具為內部使用，授權檔與來源標示均保留於 repo。
 - 後處理：台灣車牌格式校正（位置感知字元修正）、連續影格投票、
   白名單完全比對與差 1 碼接近比對；非會員判定採較高信心門檻，避免誤判會員。
 
