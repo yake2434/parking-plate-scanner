@@ -5,25 +5,26 @@
 
 ## 操作方式
 
-1. 用手機瀏覽器開啟本頁（需 HTTPS，GitHub Pages 即符合）。
+1. 用手機瀏覽器開啟本頁（需 HTTPS，GitHub Pages 即符合），輸入存取碼進入
+   （可勾選記住這台手機，之後不用再輸入）。
 2. 等狀態列顯示「模型就緒」後，按「開始掃描」並允許相機權限。
 3. 將車牌對準畫面中央框框、保持穩定約 1 秒，結果會自動鎖定並震動提示。
 4. 車輛離開畫面後自動重置，可直接掃下一台。
 5. 辨識不確定時，可按「手動查詢」輸入車牌末四碼（或完整車牌）查詢。
 6. 夜間若手機支援，畫面會出現「手電筒」按鈕（iPhone Safari 多半不支援）。
 
-## 白名單如何更新
+## 白名單與存取碼
 
-編輯 `whitelist.json`，把 `plates` 陣列換成該停車場的會員車牌後重新發布即可：
+白名單以存取碼加密（PBKDF2 + AES-GCM）存放在 `whitelist.enc.json`，
+repo 中看不到原始車牌；輸入正確存取碼後才在手機記憶體中解密比對。
 
-```json
-{ "plates": ["ABC-1234", "XYZ-5678"] }
+更新名單或更換存取碼：準備一行一台車牌的文字檔，執行
+
+```bash
+node tools/encrypt-whitelist.mjs <存取碼> --file plates.txt
 ```
 
-- 車牌可含或不含連字號，大小寫不限。
-- 目前檔案內是測試車牌，正式使用前務必更換。
-- 注意：白名單放在前端，任何人查看網頁原始碼都能看到名單內容。
-  若名單需要保密，需改為後端查詢（例如 Cloudflare Worker）或雜湊比對。
+重新產生 `whitelist.enc.json` 後推送即可。原始名單檔案請勿放進 repo。
 
 ## 隱私
 
@@ -43,8 +44,7 @@
   來自 [ankandrew/fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr)，MIT 授權
   （見 `models/LICENSE-fast-plate-ocr.txt`），
   設定檔 `models/plate_config.yaml`（輸入 128×64 RGB、10 字元槽、字元集 0-9A-Z 與 pad `_`）。
-- 模型檔（合計約 13 MB）不放在本 repo，改由 Hugging Face CDN 載入
-  （`sosa123454321/cekicin-plate-tr-onnx`，支援瀏覽器跨域下載）。
+- 模型檔（合計約 13 MB）放在本 repo 的 `models/` 目錄，由 GitHub Pages 提供。
   已核對 SHA-256 與官方 GitHub Release 檔案完全相同：
   偵測 `888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8`、
   OCR `384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b`。
@@ -57,4 +57,4 @@
 - 舊式車牌、機車車牌格式已盡量容忍，但仍以新式汽車車牌（前三碼英文後四碼數字）最準。
 - iPhone Safari 不支援網頁手電筒控制；相機權限需在 HTTPS 下開啟。
 - 連續掃描會耗電，長時間執勤建議接行動電源；頁面切到背景會自動暫停推論。
-- 這是原型：正式上線前請以現場車輛實測調整信心門檻，並換上正式白名單。
+- 存取碼保護的是白名單內容與頁面使用；知道存取碼的人即可使用，請妥善保管並定期更換。

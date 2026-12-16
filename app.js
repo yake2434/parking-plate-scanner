@@ -6,10 +6,10 @@
  *       輸入 [1,64,128,3] uint8 NHWC；輸出 plate [1,10,37] 機率、region [1,66]（不使用）
  */
 const ORT_CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
-// 模型由 Hugging Face CDN 載入（支援 CORS）；檔案與官方 GitHub Release 逐位元相同，
-// SHA-256 已核對：偵測 888397b9…、OCR 384bbbd2…（見 README）。
-const DET_URL = 'https://huggingface.co/sosa123454321/cekicin-plate-tr-onnx/resolve/main/plate_detector_yolov9t_384.onnx';
-const OCR_URL = 'https://huggingface.co/sosa123454321/cekicin-plate-tr-onnx/resolve/main/plate_ocr_cct_s_v2.onnx';
+// 模型放在本 repo 的 models/ 目錄（與官方 GitHub Release 逐位元相同，
+// SHA-256 已核對：偵測 888397b9…、OCR 384bbbd2…，見 README）。
+const DET_URL = 'models/yolo-v9-t-384-license-plates-end2end.onnx';
+const OCR_URL = 'models/cct_s_v2_global.onnx';
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_'; // plate_config.yaml
 const PAD = '_';
 const DET_SIZE = 384;
@@ -117,13 +117,49 @@ async function createSession(url) {
       { executionProviders: ['wasm'] });
   }
 }
+/* ---------- 存取碼與白名單解密 ----------
+ * 白名單以存取碼衍生金鑰（PBKDF2 + AES-GCM）加密存放在 whitelist.enc.json，
+ * repo 裡看不到原始車牌；輸入正確存取碼才在手機記憶體中解密。
+ * 存取碼錯誤時 AES-GCM 驗證會失敗，無法取得名單。 */
+const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decryptWhitelist(code) {
+  const enc = await (await fetch('whitelist.enc.json')).json();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: b64ToBytes(enc.salt), iterations: enc.iterations,
+      hash: 'SHA-256' },
+    keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToBytes(enc.iv) }, key, b64ToBytes(enc.data));
+  const plates = JSON.parse(new TextDecoder().decode(plain));
+  return plates.map(normalize).filter(Boolean);
+}
+async function tryUnlock(code, remember) {
+  const errEl = $('lock-error');
+  errEl.textContent = '驗證中…';
+  try {
+    whitelist = await decryptWhitelist(code);
+  } catch (e) {
+    errEl.textContent = '存取碼錯誤，請再試一次';
+    localStorage.removeItem('plate-scanner-code');
+    return false;
+  }
+  if (remember) localStorage.setItem('plate-scanner-code', code);
+  $('lock').hidden = true;
+  loadAll();
+  return true;
+}
+$('btn-unlock').addEventListener('click', () =>
+  tryUnlock($('lock-input').value.trim(), $('lock-remember').checked));
+$('lock-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('btn-unlock').click();
+});
+
 async function loadAll() {
   try {
     ort.env.wasm.wasmPaths = ORT_CDN;
     ort.env.wasm.numThreads = 1; // GitHub Pages 無 COOP/COEP，單執行緒最穩定
-    setStatus('載入白名單…');
-    const wl = await (await fetch('whitelist.json')).json();
-    whitelist = (Array.isArray(wl) ? wl : wl.plates || []).map(normalize).filter(Boolean);
     setStatus('載入車牌偵測模型（約 7.8 MB）…');
     detSession = await createSession(DET_URL);
     setStatus('載入車牌辨識模型（約 5.3 MB）…');
@@ -363,4 +399,7 @@ function manualQuery() {
 $('btn-manual-go').addEventListener('click', manualQuery);
 manualInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') manualQuery(); });
 
-loadAll();
+// 啟動：這台手機記住過存取碼就自動解鎖，否則等輸入
+const savedCode = localStorage.getItem('plate-scanner-code');
+if (savedCode) tryUnlock(savedCode, true);
+else $('lock-input').focus();

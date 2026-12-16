@@ -27,6 +27,19 @@
     <button id="btn-manual" type="button">手動查詢</button>
   </footer>
 
+  <section id="lock">
+    <div class="lock-box">
+      <h1>停車場車牌掃描</h1>
+      <p>請輸入存取碼</p>
+      <input id="lock-input" type="password" inputmode="numeric" autocomplete="off"
+             placeholder="存取碼">
+      <label class="lock-remember"><input id="lock-remember" type="checkbox" checked>
+        記住這台手機（下次不用再輸入）</label>
+      <button id="btn-unlock" type="button">進入</button>
+      <div id="lock-error"></div>
+    </div>
+  </section>
+
   <section id="manual" hidden>
     <label for="manual-input">輸入車牌末四碼（或完整車牌）</label>
     <div class="manual-row">
