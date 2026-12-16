@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>停車場車牌掃描</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <video id="camera" autoplay playsinline muted></video>
+  <div id="guide" aria-hidden="true"><span>將車牌對準框內</span></div>
+
+  <header id="banner" class="state-idle">
+    <div id="banner-title">尚未開始</div>
+    <div id="banner-plate"></div>
+    <div id="banner-note">按下「開始掃描」並允許相機權限</div>
+  </header>
+
+  <div id="status">模型載入中…</div>
+
+  <footer id="controls">
+    <button id="btn-start" type="button">開始掃描</button>
+    <button id="btn-stop" type="button" hidden>停止</button>
+    <button id="btn-torch" type="button" hidden>手電筒</button>
+    <button id="btn-manual" type="button">手動查詢</button>
+  </footer>
+
+  <section id="manual" hidden>
+    <label for="manual-input">輸入車牌末四碼（或完整車牌）</label>
+    <div class="manual-row">
+      <input id="manual-input" type="text" inputmode="text" autocomplete="off"
+             autocapitalize="characters" maxlength="10" placeholder="例如 1234">
+      <button id="btn-manual-go" type="button">查詢</button>
+      <button id="btn-manual-close" type="button">關閉</button>
+    </div>
+    <div id="manual-result"></div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.all.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

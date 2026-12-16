@@ -1,0 +1,60 @@
+# 停車場車牌即時掃描（原型）
+
+執勤人員用手機打開網頁，按一次「開始掃描」並允許相機權限後，將鏡頭對準車牌，
+畫面即時顯示 **會員車（綠）／非會員車（紅）／掃描中（黃）**，不需要拍照動作。
+
+## 操作方式
+
+1. 用手機瀏覽器開啟本頁（需 HTTPS，GitHub Pages 即符合）。
+2. 等狀態列顯示「模型就緒」後，按「開始掃描」並允許相機權限。
+3. 將車牌對準畫面中央框框、保持穩定約 1 秒，結果會自動鎖定並震動提示。
+4. 車輛離開畫面後自動重置，可直接掃下一台。
+5. 辨識不確定時，可按「手動查詢」輸入車牌末四碼（或完整車牌）查詢。
+6. 夜間若手機支援，畫面會出現「手電筒」按鈕（iPhone Safari 多半不支援）。
+
+## 白名單如何更新
+
+編輯 `whitelist.json`，把 `plates` 陣列換成該停車場的會員車牌後重新發布即可：
+
+```json
+{ "plates": ["ABC-1234", "XYZ-5678"] }
+```
+
+- 車牌可含或不含連字號，大小寫不限。
+- 目前檔案內是測試車牌，正式使用前務必更換。
+- 注意：白名單放在前端，任何人查看網頁原始碼都能看到名單內容。
+  若名單需要保密，需改為後端查詢（例如 Cloudflare Worker）或雜湊比對。
+
+## 隱私
+
+- **不拍照、不儲存、不上傳**：鏡頭影格只在瀏覽器記憶體中即時分析，
+  分析完即被下一格覆蓋；手機相簿不會留下照片，伺服器不會收到影像。
+- 辨識模型與白名單會下載到手機執行，之後可由瀏覽器快取。
+- 本頁不蒐集任何個人資料；白名單僅含車牌號碼。
+
+## 技術與模型來源
+
+- 推論引擎：[onnxruntime-web](https://github.com/microsoft/onnxruntime) 1.23.2（CDN 載入），
+  優先 WebGPU、備援 WASM，全部在手機瀏覽器內執行，零伺服器成本。
+- 車牌偵測模型：YOLOv9-t 384（yolo-v9-t-384-license-plates-end2end）
+  來自 [ankandrew/open-image-models](https://github.com/ankandrew/open-image-models)，MIT 授權
+  （見 `models/LICENSE-open-image-models.txt`）。
+- 車牌 OCR 模型：fast-plate-ocr cct-s-v2-global-model
+  來自 [ankandrew/fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr)，MIT 授權
+  （見 `models/LICENSE-fast-plate-ocr.txt`），
+  設定檔 `models/plate_config.yaml`（輸入 128×64 RGB、10 字元槽、字元集 0-9A-Z 與 pad `_`）。
+- 模型檔（合計約 13 MB）不放在本 repo，改由 Hugging Face CDN 載入
+  （`sosa123454321/cekicin-plate-tr-onnx`，支援瀏覽器跨域下載）。
+  已核對 SHA-256 與官方 GitHub Release 檔案完全相同：
+  偵測 `888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8`、
+  OCR `384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b`。
+- 後處理：台灣車牌格式校正（位置感知字元修正）、連續影格投票、
+  白名單完全比對與差 1 碼接近比對；非會員判定採較高信心門檻，避免誤判會員。
+
+## 已知限制
+
+- 夜間、強反光、車牌髒污或角度過斜時辨識率會下降，請靠近並正對車牌。
+- 舊式車牌、機車車牌格式已盡量容忍，但仍以新式汽車車牌（前三碼英文後四碼數字）最準。
+- iPhone Safari 不支援網頁手電筒控制；相機權限需在 HTTPS 下開啟。
+- 連續掃描會耗電，長時間執勤建議接行動電源；頁面切到背景會自動暫停推論。
+- 這是原型：正式上線前請以現場車輛實測調整信心門檻，並換上正式白名單。
