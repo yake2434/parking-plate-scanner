@@ -47,6 +47,7 @@ function setBanner(state, title, plate, note) {
   bPlate.textContent = plate || '';
   bNote.textContent = note || '';
 }
+// 比對前一律去掉「-」等符號，只比英文與數字（微型電動車牌無連字號，名單輸入位置不一）
 function normalize(s) { return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function displayPlate(p) {
   // ABC1234 -> ABC-1234；其餘格式原樣顯示
@@ -69,7 +70,7 @@ const TO_DIGIT  = { 'O': '0', 'Q': '0', 'D': '0', 'I': '1', 'L': '1', 'Z': '2',
 // 常見格式 L=英文 D=數字：新式汽車/機車 LLLDDDD、機車 LLLDDD、
 // 舊式汽車 LLDDDD、舊式 DDDDLL、大型重機 LLDDD 等
 const PATTERNS = {
-  7: ['LLLDDDD', 'DLLDDDD', 'DDLLDDD'],
+  7: ['LLLDDDD', 'LLDDDDD', 'DLLDDDD', 'DDLLDDD'], // LLDDDDD=微型電動車新式牌（如 AL91519，無連字號）
   6: ['LLLDDD', 'LLDDDD', 'DDDLLL', 'DLLDDD', 'DDLLDD', 'DDDDLL'],
   5: ['LLDDD', 'LLLDD', 'DLLDD', 'DDDLL'],
 };
